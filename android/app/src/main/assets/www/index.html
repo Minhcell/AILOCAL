@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>AI Local Trí Thức</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header id="top">
+  <b class="brand">🧠 AI Local Trí Thức</b>
+  <span id="aiLabel" class="muted small"></span>
+</header>
+
+<main>
+  <!-- ======================= HỎI AI -->
+  <section id="tabChat" class="tab active">
+    <div class="row">
+      <select id="selMode">
+        <option value="rag">📚 Hỏi theo kho kiến thức</option>
+        <option value="code">🧑‍💻 Viết / sửa code</option>
+        <option value="free">💬 Trò chuyện tự do</option>
+      </select>
+      <select id="selFilter">
+        <option value="">Tất cả kho</option>
+        <option value="chat,summary,note">Hội thoại Claude</option>
+        <option value="code">Chỉ code</option>
+        <option value="doc">Tài liệu, sách</option>
+        <option value="note,summary">Ghi nhớ</option>
+      </select>
+    </div>
+    <div id="chatLog"></div>
+    <div id="chatBox">
+      <textarea id="inp" rows="2" placeholder="Nhập câu hỏi / yêu cầu..."></textarea>
+      <div class="row">
+        <button id="btnSend" class="primary">➤ Gửi</button>
+        <button id="btnStop" class="hidden">■ Dừng</button>
+        <span class="sp"></span>
+        <button id="btnNew" title="Cuộc mới">🆕</button>
+        <button id="btnGood" title="Ghi nhớ câu trả lời (AI tự học)">👍</button>
+        <button id="btnCopy" title="Chép câu trả lời">📋</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================= KHO -->
+  <section id="tabKb" class="tab">
+    <div id="kbStats" class="card small"></div>
+    <div class="grid2">
+      <button id="btnAddFiles">➕ Nạp file</button>
+      <button id="btnImportAkb">📥 Nhập kho từ PC (.akb)</button>
+      <button id="btnTeach">✍ Dạy AI</button>
+      <button id="btnExportAkb">📤 Xuất kho (sao lưu)</button>
+    </div>
+    <p class="muted small">Nạp được: file xuất dữ liệu Claude (.zip / conversations.json), repo GitHub (.zip), Word .docx, PDF có chữ, Excel .xlsx, EPUB, TXT/MD/HTML, file code. File lớn nên nạp ở PC rồi 📤 xuất kho sang điện thoại.</p>
+    <div id="kbProg" class="small accent"></div>
+    <button id="btnKbStop" class="hidden">■ Dừng nạp</button>
+    <input id="kbQ" type="search" placeholder="🔎 Thử tìm trong kho...">
+    <div id="kbRes"></div>
+    <h4>Nguồn đã nạp</h4>
+    <div id="srcList"></div>
+  </section>
+
+  <!-- ======================= Ý TƯỞNG -->
+  <section id="tabIdeas" class="tab">
+    <input id="ideaQ" type="search" placeholder="Lọc theo tên / nội dung...">
+    <div class="row">
+      <button id="btnSumAll">🤖 Tóm tắt tất cả cuộc chưa tóm tắt</button>
+      <button id="btnSumStop" class="hidden">■ Dừng</button>
+    </div>
+    <div id="ideaInfo" class="small muted"></div>
+    <div id="ideaList"></div>
+  </section>
+
+  <!-- ======================= CÀI ĐẶT -->
+  <section id="tabSet" class="tab">
+    <div class="card">
+      <label>Model AI offline</label>
+      <select id="selModel"></select>
+      <div class="row">
+        <button id="btnImportModel">📥 Chép file AI (.gguf) vào app</button>
+        <button id="btnDelModel">🗑 Xóa model đã chép</button>
+      </div>
+      <div id="setProg" class="small accent"></div>
+      <label>Bộ nhớ ngữ cảnh (token)</label>
+      <select id="selCtx"><option>2048</option><option>4096</option><option>6144</option><option>8192</option><option>12288</option><option>16384</option></select>
+      <label>Độ sáng tạo (0 = chính xác)</label>
+      <input id="inTemp" type="number" min="0" max="1.5" step="0.1">
+      <label>Số đoạn tham khảo mỗi câu hỏi</label>
+      <input id="inK" type="number" min="1" max="15">
+      <label>Tối đa ký tự tài liệu đưa cho AI</label>
+      <input id="inRef" type="number" min="1000" max="30000" step="500">
+      <label>Nhớ số lượt hỏi trước</label>
+      <input id="inHist" type="number" min="0" max="8">
+      <button id="btnSaveSet" class="primary">💾 Lưu cài đặt</button>
+    </div>
+    <div class="card small">
+      <b>Gợi ý:</b> điện thoại RAM 6–8 GB dùng model 1.5B (có sẵn trong bản APK-1.5B), ngữ cảnh 4096–8192.
+      Điện thoại RAM 12 GB trở lên có thể chép model 3B (qwen2.5-3b-instruct-q4_k_m.gguf).<br>
+      App chạy offline hoàn toàn: không gửi dữ liệu ra ngoài.
+    </div>
+  </section>
+</main>
+
+<nav id="bottom">
+  <button data-tab="tabChat" class="on">💬<span>Hỏi AI</span></button>
+  <button data-tab="tabKb">📚<span>Kho</span></button>
+  <button data-tab="tabIdeas">💡<span>Ý tưởng</span></button>
+  <button data-tab="tabSet">⚙<span>Cài đặt</span></button>
+</nav>
+
+<div id="modal" class="hidden"><div class="mbox"><div class="mhead"><b id="mTitle"></b><button id="mClose">✕</button></div><div id="mBody"></div><div id="mFoot"></div></div></div>
+<input type="file" id="fileKb" class="hidden" multiple>
+<input type="file" id="fileAkb" class="hidden">
+<input type="file" id="fileModel" class="hidden">
+
+<script src="vendor/pdf.min.js"></script>
+<script src="kb.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

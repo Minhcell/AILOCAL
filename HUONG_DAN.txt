@@ -1,0 +1,32 @@
+AI LOCAL TRI THUC - BAN PC OFFLINE (KEM SAN AI 3B, KHONG CAN INTERNET)
+======================================================================
+
+1. Bam dup AILocal.exe de chay. KHONG can cai them gi, KHONG can mang, KHONG dung localhost.
+   Giu nguyen thu muc "models" (chua file AI qwen2.5-3b-instruct-q4_k_m.gguf) nam canh AILocal.exe.
+
+2. NAP KIEN THUC (the "Kho kien thuc"):
+   - Du lieu Claude: o may co Internet vao claude.ai > Settings > Privacy > Export data,
+     tai file .zip trong email, chep qua USB, bam "Nap du lieu Claude".
+   - Repo GitHub: tai Code > Download ZIP, bam "Nap repo GitHub (.zip)".
+   - Word .docx, PDF co chu, Excel .xlsx, EPUB, TXT/MD/HTML, file code: "Nap file" hoac "Nap thu muc".
+   - TU HOC: chep file/thu muc vao thu muc "kho_nap" canh AILocal.exe -> moi lan mo app tu nap phan moi.
+
+3. HOI AI (the "Hoi AI"): chon che do
+   - Hoi theo kho kien thuc: AI tim trong kho va tra loi co ghi nguon [1] [2] (bam de xem nguon).
+   - Viet / sua code: AI dua tren code cu cua ban trong kho.
+   - Tro chuyen tu do.
+   Bam "Ghi nho cau tra loi" khi AI tra loi tot -> lan sau AI dung lai.
+
+4. TONG HOP Y TUONG: danh sach toan bo hoi thoai Claude; AI tu tom tat tung cuoc thanh
+   Y tuong - Ket qua - Cong nghe - Bai hoc - Viec con do; xuat danh muc ra file Word.
+
+5. CHEP KHO SANG DIEN THOAI: the Kho > "Xuat kho sang dien thoai" -> file .akb
+   -> chep sang dien thoai -> app Android > Kho > "Nhap kho tu PC".
+
+6. May RAM 16 GB tro len: chep them file qwen2.5-7b-instruct-q4_k_m.gguf vao thu muc models,
+   chon trong the Cai dat de AI tra loi thong minh hon (cham hon).
+
+Du lieu (kho kien thuc, cai dat) nam trong thu muc "du_lieu" canh AILocal.exe:
+chep ca thu muc sang may khac la mang theo duoc toan bo kho.
+
+Neu Windows bao "Windows protected your PC": bam "More info" > "Run anyway".

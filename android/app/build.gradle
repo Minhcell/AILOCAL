@@ -1,0 +1,47 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'vn.ailocal.trithuc'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "vn.ailocal.trithuc"
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName "1.0"
+    }
+
+    signingConfigs {
+        release {
+            storeFile file(System.getenv("KS_FILE") ?: "ailocal.jks")
+            storePassword System.getenv("KS_PASS") ?: "ailocal"
+            keyAlias System.getenv("KS_ALIAS") ?: "ailocal"
+            keyPassword System.getenv("KS_KEY_PASS") ?: "ailocal"
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+
+    androidResources {
+        // Không nén model AI và file WebAssembly trong APK (nạp nhanh hơn)
+        noCompress 'gguf', 'wasm'
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+        encoding 'UTF-8'
+    }
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.11.0'
+}

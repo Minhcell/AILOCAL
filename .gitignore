@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+du_lieu/
+kho_nap/
+models/
+dist/
+build/
+*.spec
+android/.gradle/
+android/app/build/
+android/app/src/main/assets/www/vendor/
+android/app/src/main/assets/www/model/

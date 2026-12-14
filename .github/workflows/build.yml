@@ -1,0 +1,237 @@
+name: Build AI Local Tri Thuc (PC + Android)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  FILE_3B: qwen2.5-3b-instruct-q4_k_m.gguf
+  FILE_15B: qwen2.5-1.5b-instruct-q4_k_m.gguf
+
+jobs:
+  # 1. Tạo mục Release mới
+  release:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.t.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: t
+        run: |
+          TAG="v1.${{ github.run_number }}"
+          echo "tag=$TAG" >> $GITHUB_OUTPUT
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "AI Local Trí Thức $TAG" --notes-file .github/release-notes.md
+
+  # 2. Đóng gói AILocal.exe (Windows)
+  exe:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Cai thu vien
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller pefile
+      - name: Bien dich thu vien chay AI (llama-cpp-python)
+        shell: bash
+        env:
+          CMAKE_ARGS: -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_SERVER=OFF -DLLAMA_CURL=OFF
+          CMAKE_BUILD_PARALLEL_LEVEL: '4'
+        run: |
+          pip install --no-cache-dir --verbose llama-cpp-python==0.3.16 2>&1 | tail -30
+          python -c "import llama_cpp, os; print('llama_cpp', llama_cpp.__version__, os.listdir(os.path.join(os.path.dirname(llama_cpp.__file__), 'lib')))"
+      - name: Kem thu vien Visual C++ va kiem tra DLL
+        shell: bash
+        run: |
+          cat > check_dlls.py <<'PYEOF'
+          import os, shutil, sys
+          import llama_cpp, pefile
+          LIB = os.path.join(os.path.dirname(llama_cpp.__file__), "lib")
+          SYS32 = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32")
+          for n in ["msvcp140.dll", "msvcp140_1.dll", "msvcp140_2.dll", "msvcp140_atomic_wait.dll", "msvcp140_codecvt_ids.dll",
+                    "vcruntime140.dll", "vcruntime140_1.dll", "concrt140.dll", "vcomp140.dll"]:
+              src = os.path.join(SYS32, n)
+              if os.path.isfile(src) and not os.path.isfile(os.path.join(LIB, n)):
+                  shutil.copy2(src, LIB); print("Da chep", n)
+          WINDOWS = {"kernel32.dll", "user32.dll", "advapi32.dll", "gdi32.dll", "shell32.dll", "ole32.dll", "oleaut32.dll",
+                     "ws2_32.dll", "bcrypt.dll", "ntdll.dll", "shlwapi.dll", "version.dll", "winmm.dll", "psapi.dll",
+                     "dbghelp.dll", "crypt32.dll", "secur32.dll", "comdlg32.dll", "imm32.dll", "setupapi.dll", "rpcrt4.dll",
+                     "userenv.dll", "iphlpapi.dll", "powrprof.dll", "dxgi.dll", "d3d12.dll", "ucrtbase.dll"}
+          have = {f.lower() for f in os.listdir(LIB)}
+          missing = {}
+          for f in sorted(os.listdir(LIB)):
+              if not f.lower().endswith(".dll"):
+                  continue
+              pe = pefile.PE(os.path.join(LIB, f), fast_load=True)
+              pe.parse_data_directories(directories=[pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_IMPORT"]])
+              for e in getattr(pe, "DIRECTORY_ENTRY_IMPORT", []):
+                  d = e.dll.decode().lower()
+                  if d in have or d in WINDOWS or d.startswith(("api-ms-win-", "ext-ms-")):
+                      continue
+                  missing.setdefault(d, []).append(f)
+          if missing:
+              print("LOI: thieu DLL:", missing); sys.exit(1)
+          print("OK: du DLL")
+          PYEOF
+          python check_dlls.py
+      - name: Dong goi exe
+        run: >
+          pyinstaller --noconfirm --onefile --windowed
+          --name AILocal
+          --collect-all llama_cpp
+          --collect-data docx
+          --hidden-import kb
+          --exclude-module PySide6.QtWebEngineCore
+          --exclude-module PySide6.QtWebEngineWidgets
+          --exclude-module PySide6.Qt3DCore
+          --exclude-module PySide6.QtMultimedia
+          --exclude-module PySide6.QtQuick
+          --exclude-module PySide6.QtQml
+          main.py
+      - name: Kiem tra exe (kho kien thuc + thu vien AI)
+        shell: bash
+        run: |
+          ./dist/AILocal.exe --self-test st.json || true
+          cat st.json
+          python -c "import json,sys; r=json.load(open('st.json')); sys.exit(0 if r.get('fts5') and r.get('search') and r.get('libs')=='ok' else 1)"
+          echo '{"cmd":"load","model":"C:/khong_co.gguf","ctx":512}' | timeout 120 ./dist/AILocal.exe --ai-worker > ai_test.txt 2>&1 || true
+          cat ai_test.txt
+          if grep -q "Thieu thu vien\|llama_cpp)" ai_test.txt; then echo "LOI: exe thieu llama_cpp"; exit 1; fi
+          grep -q '"t": "error"' ai_test.txt || { echo "LOI: AI worker khong tra loi"; exit 1; }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AILocal-Windows
+          path: dist/AILocal.exe
+
+  # 3. Ghép exe + model thành các bản PC
+  pc:
+    needs: [release, exe]
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [Lite, Offline-3B]
+    env:
+      TAG: ${{ needs.release.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: AILocal-Windows
+          path: dist
+      - name: Ban Lite (khong kem AI)
+        if: matrix.variant == 'Lite'
+        run: |
+          cp dist/AILocal.exe AILocal-PC-Lite.exe
+          gh release upload "$TAG" AILocal-PC-Lite.exe --repo "$GITHUB_REPOSITORY" --clobber
+      - name: Ban kem AI 3B
+        if: matrix.variant != 'Lite'
+        run: |
+          set -euo pipefail
+          P="AILocal-PC-Offline"
+          mkdir -p "$P/models" "$P/kho_nap"
+          cp dist/AILocal.exe "$P/"
+          OK=0
+          for REPO in "Qwen/Qwen2.5-3B-Instruct-GGUF" "bartowski/Qwen2.5-3B-Instruct-GGUF"; do
+            F=$(curl -sfL "https://huggingface.co/api/models/$REPO" | jq -r '.siblings[].rfilename' | grep -iE 'q4_k_m\.gguf$' | grep -v -- '-of-' | head -1 || true)
+            [ -n "$F" ] || continue
+            echo "Tai model: $REPO / $F"
+            if curl -fL --retry 5 --retry-delay 10 -o "$P/models/$FILE_3B" "https://huggingface.co/$REPO/resolve/main/$F"; then OK=1; break; fi
+          done
+          [ "$OK" = 1 ] || { echo "Khong tai duoc model 3B"; exit 1; }
+          cp HUONG_DAN.txt "$P/HUONG_DAN.txt"
+          sed -i 's/$/\r/' "$P/HUONG_DAN.txt"
+          ls -la "$P" "$P/models"
+          zip -0 -r -q "$P.zip" "$P"
+          SIZE=$(stat -c%s "$P.zip"); echo "Kich thuoc zip: $SIZE"
+          if [ "$SIZE" -lt 2140000000 ]; then
+            gh release upload "$TAG" "$P.zip" --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            split -b 1900m -a 3 --numeric-suffixes=1 "$P.zip" "$P.zip."
+            rm -f "$P.zip"
+            LIST=$(ls "$P".zip.[0-9][0-9][0-9] | sort | sed 's/.*/"&"/' | paste -sd+ -)
+            BAT="GHEP_FILE_PC_Offline.bat"
+            {
+              echo '@echo off'
+              echo 'cd /d "%~dp0"'
+              echo 'echo Dang ghep file, vui long cho...'
+              echo "copy /b $LIST \"$P.zip\" >nul"
+              echo 'if errorlevel 1 (echo LOI: thieu file. Tai du cac phan .zip.001 .zip.002 vao cung thu muc. & pause & exit /b 1)'
+              echo 'echo Dang giai nen, mat vai phut...'
+              echo "powershell -NoProfile -Command \"Add-Type -AssemblyName System.IO.Compression.FileSystem; [IO.Compression.ZipFile]::ExtractToDirectory((Resolve-Path '$P.zip').Path, (Get-Location).Path)\""
+              echo 'if errorlevel 1 (echo LOI khi giai nen. & pause & exit /b 1)'
+              echo "del \"$P.zip\""
+              echo "echo Xong! Mo thu muc $P va chay AILocal.exe"
+              echo "start \"\" \"$P\""
+              echo 'pause'
+            } | sed 's/$/\r/' > "$BAT"
+            gh release upload "$TAG" "$P".zip.[0-9][0-9][0-9] "$BAT" --repo "$GITHUB_REPOSITORY" --clobber
+          fi
+
+  # 4. Android: bản Lite và bản kèm AI 1.5B
+  apk:
+    needs: release
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ needs.release.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Tai thu vien web (AI WebAssembly, doc PDF)
+        run: |
+          set -e
+          mkdir -p /tmp/v && cd /tmp/v && npm init -y >/dev/null
+          npm install --no-audit --no-fund @wllama/wllama@3.13.0 pdfjs-dist@3.11.174
+          W=$GITHUB_WORKSPACE/android/app/src/main/assets/www/vendor
+          mkdir -p $W/wllama
+          cp -r node_modules/@wllama/wllama/esm/* $W/wllama/
+          rm -f $W/wllama/*.map $W/wllama/*.d.ts $W/wllama/*.d.cts $W/wllama/*.cjs
+          cp node_modules/pdfjs-dist/legacy/build/pdf.min.js node_modules/pdfjs-dist/legacy/build/pdf.worker.min.js $W/
+          du -sh $W
+      - name: Build APK Lite
+        working-directory: android
+        run: |
+          rm -rf app/src/main/assets/www/model
+          gradle assembleRelease --no-daemon --stacktrace
+          cp app/build/outputs/apk/release/app-release.apk ../AILocal-Android-Lite.apk
+      - name: Dua APK Lite len Release
+        run: gh release upload "$TAG" AILocal-Android-Lite.apk --repo "$GITHUB_REPOSITORY" --clobber
+      - name: Them model AI 1.5B vao APK
+        run: |
+          set -euo pipefail
+          M=android/app/src/main/assets/www/model
+          mkdir -p $M
+          OK=0
+          for REPO in "Qwen/Qwen2.5-1.5B-Instruct-GGUF" "bartowski/Qwen2.5-1.5B-Instruct-GGUF"; do
+            F=$(curl -sfL "https://huggingface.co/api/models/$REPO" | jq -r '.siblings[].rfilename' | grep -iE 'q4_k_m\.gguf$' | grep -v -- '-of-' | head -1 || true)
+            [ -n "$F" ] || continue
+            echo "Tai model: $REPO / $F"
+            if curl -fL --retry 5 --retry-delay 10 -o "$M/$FILE_15B" "https://huggingface.co/$REPO/resolve/main/$F"; then OK=1; break; fi
+          done
+          [ "$OK" = 1 ] || { echo "Khong tai duoc model 1.5B"; exit 1; }
+          echo "{\"file\":\"$FILE_15B\",\"name\":\"$FILE_15B\"}" > $M/model-info.json
+          ls -la $M
+      - name: Build APK kem AI 1.5B
+        working-directory: android
+        run: |
+          gradle assembleRelease --no-daemon --stacktrace
+          cp app/build/outputs/apk/release/app-release.apk ../AILocal-Android-1.5B.apk
+          ls -la ../*.apk
+      - name: Dua APK 1.5B len Release
+        run: gh release upload "$TAG" AILocal-Android-1.5B.apk --repo "$GITHUB_REPOSITORY" --clobber
