@@ -27,6 +27,46 @@ jobs:
           echo "tag=$TAG" >> $GITHUB_OUTPUT
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "AI Local Trí Thức $TAG" --notes-file .github/release-notes.md
 
+  # 1b. Kho kiến thức làm sẵn: tự tải mã nguồn mọi repo của tài khoản rồi nạp thành 1 file .akb
+  kho:
+    needs: release
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ needs.release.outputs.tag }}
+      REPO_TOKEN: ${{ secrets.REPO_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Tai ma nguon cac repo
+        run: |
+          set -e
+          OWNER="${GITHUB_REPOSITORY%%/*}"
+          TOK="${REPO_TOKEN:-$GH_TOKEN}"
+          mkdir -p repos
+          if [ -n "$REPO_TOKEN" ]; then URL="https://api.github.com/user/repos?per_page=100&affiliation=owner"; else URL="https://api.github.com/users/$OWNER/repos?per_page=100&type=owner"; fi
+          for PAGE in 1 2 3; do
+            curl -sfL -H "Authorization: Bearer $TOK" "$URL&page=$PAGE" | jq -r '.[] | select(.size < 300000) | .full_name' >> list.txt || true
+          done
+          sort -u list.txt -o list.txt
+          echo "So repo: $(wc -l < list.txt)"; cat list.txt
+          while read R; do
+            N="${R#*/}"
+            curl -sfL --retry 3 -H "Authorization: Bearer $TOK" -o "repos/$N.zip" "https://api.github.com/repos/$R/zipball" && echo "OK $N" || echo "Bo qua $N"
+          done < list.txt
+          du -sh repos
+      - name: Nap thanh kho .akb
+        run: |
+          pip install python-docx pypdf openpyxl
+          python build_kho.py repos Kho_kien_thuc_GitHub.akb
+          ls -la Kho_kien_thuc_GitHub.akb
+          gh release upload "$TAG" Kho_kien_thuc_GitHub.akb TAI_TAT_CA.bat --repo "$GITHUB_REPOSITORY" --clobber
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kho
+          path: Kho_kien_thuc_GitHub.akb
+
   # 2. Đóng gói AILocal.exe (Windows)
   exe:
     runs-on: windows-latest
@@ -112,7 +152,7 @@ jobs:
 
   # 3. Ghép exe + model thành các bản PC
   pc:
-    needs: [release, exe]
+    needs: [release, exe, kho]
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -126,6 +166,10 @@ jobs:
         with:
           name: AILocal-Windows
           path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: kho
+          path: kho
       - name: Ban Lite (khong kem AI)
         if: matrix.variant == 'Lite'
         run: |
@@ -146,6 +190,7 @@ jobs:
             if curl -fL --retry 5 --retry-delay 10 -o "$P/models/$FILE_3B" "https://huggingface.co/$REPO/resolve/main/$F"; then OK=1; break; fi
           done
           [ "$OK" = 1 ] || { echo "Khong tai duoc model 3B"; exit 1; }
+          cp kho/Kho_kien_thuc_GitHub.akb "$P/kho_nap/"
           cp HUONG_DAN.txt "$P/HUONG_DAN.txt"
           sed -i 's/$/\r/' "$P/HUONG_DAN.txt"
           ls -la "$P" "$P/models"
@@ -177,7 +222,7 @@ jobs:
 
   # 4. Android: bản Lite và bản kèm AI 1.5B
   apk:
-    needs: release
+    needs: [release, kho]
     runs-on: ubuntu-latest
     env:
       TAG: ${{ needs.release.outputs.tag }}
@@ -204,6 +249,17 @@ jobs:
           rm -f $W/wllama/*.map $W/wllama/*.d.ts $W/wllama/*.d.cts $W/wllama/*.cjs
           cp node_modules/pdfjs-dist/legacy/build/pdf.min.js node_modules/pdfjs-dist/legacy/build/pdf.worker.min.js $W/
           du -sh $W
+      - uses: actions/download-artifact@v4
+        with:
+          name: kho
+          path: kho
+      - name: Dua kho lam san vao APK (tu nap khi mo app lan dau)
+        run: |
+          K=android/app/src/main/assets/www/kho
+          mkdir -p $K
+          cp kho/Kho_kien_thuc_GitHub.akb $K/kho_san.akb
+          echo "{\"ver\":\"$TAG\",\"size\":$(stat -c%s $K/kho_san.akb)}" > $K/info.json
+          cat $K/info.json
       - name: Build APK Lite
         working-directory: android
         run: |

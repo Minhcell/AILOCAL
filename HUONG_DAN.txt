@@ -4,6 +4,8 @@ AI LOCAL TRI THUC - BAN PC OFFLINE (KEM SAN AI 3B, KHONG CAN INTERNET)
 1. Bam dup AILocal.exe de chay. KHONG can cai them gi, KHONG can mang, KHONG dung localhost.
    Giu nguyen thu muc "models" (chua file AI qwen2.5-3b-instruct-q4_k_m.gguf) nam canh AILocal.exe.
 
+   Kho kien thuc LAM SAN (ma nguon cac app GitHub) nam san trong kho_nap, mo app la tu nap.
+
 2. NAP KIEN THUC (the "Kho kien thuc"):
    - Du lieu Claude: o may co Internet vao claude.ai > Settings > Privacy > Export data,
      tai file .zip trong email, chep qua USB, bam "Nap du lieu Claude".

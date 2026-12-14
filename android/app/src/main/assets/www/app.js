@@ -360,5 +360,21 @@ $('btnDelModel').onclick = async () => {
   showModel();
   try { await KB.open((t) => setLabel(t)); } catch (e) { modal('Lỗi', 'Không mở được kho dữ liệu: ' + esc(e.message || e)); }
   showModel(); renderChat();
+  // Kho làm sẵn đi kèm APK (mã nguồn các repo GitHub): tự nạp lần đầu và khi có bản mới
+  try {
+    const r = await fetch('kho/info.json');
+    if (r.ok) {
+      const info = await r.json();
+      if (localStorage.getItem('kho_san_ver') !== info.ver) {
+        const b = await (await fetch('kho/kho_san.akb')).blob();
+        awake(true);
+        const [n] = await KB.importAkb(b, (t) => setLabel('📦 Nạp kho làm sẵn: ' + t));
+        localStorage.setItem('kho_san_ver', info.ver);
+        toast(`Đã nạp sẵn ${n} đoạn kiến thức (mã nguồn các app)`);
+        awake(false);
+      }
+    }
+  } catch (e) { console.warn('kho san', e); }
+  showModel(); renderChat();
 })();
 $('inp').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) send(); });

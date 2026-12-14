@@ -3,6 +3,14 @@
 App chạy **offline hoàn toàn**: không cần Internet, không dùng localhost, không cần API key. AI nằm ngay trong app (llama.cpp + model Qwen2.5).
 App lấy thêm kiến thức từ **kho kiến thức riêng**: các hội thoại cũ với Claude, code các app đã làm, tài liệu và sách. Nhờ vậy câu trả lời bám sát những gì bạn đã làm, không chỉ dựa vào hiểu biết chung của model.
 
+## ⬇ Tải về cho người không rành máy tính
+1. Ở máy có Internet, mở trang **Releases** (cột bên phải trang repo), tải đúng **1 file `TAI_TAT_CA.bat`**.
+2. Bấm đúp vào file đó, gõ **3** rồi Enter. File tự tải bản máy tính, bản điện thoại và kho kiến thức, tự ghép, tự giải nén vào thư mục `AILocal_TaiVe`. Mất điện, mất mạng giữa chừng thì chạy lại, phần đã tải xong không phải tải lại.
+3. Chép thư mục `AILocal_TaiVe\AILocal-PC-Offline` sang máy cần dùng qua USB, mở `AILocal.exe`. Chép file `Cai_tren_dien_thoai_AILocal.apk` sang điện thoại để cài.
+
+Kho kiến thức **làm sẵn** gồm mã nguồn tất cả repo GitHub của tài khoản. Kho này được GitHub tự tải và nạp mỗi lần build, có sẵn trong bản PC và APK, mở app là tự nạp. Riêng **hội thoại Claude** phải tự xuất (Claude không cho tải tự động): cuối file `.bat` sẽ mở sẵn trang Claude, bấm *Export data* rồi chép file `.zip` trong email vào thư mục `kho_nap`.
+Muốn kho làm sẵn có cả repo **riêng tư (private)**: tạo token GitHub có quyền đọc repo, thêm vào *Settings → Secrets → Actions* với tên `REPO_TOKEN`.
+
 ## Chức năng
 
 | Thẻ | Làm gì |

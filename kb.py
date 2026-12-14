@@ -36,7 +36,7 @@ CODE_EXT = {
     ".cmake", ".mk", ".r", ".m", ".pas", ".asm", ".iss", ".nsi", ".spec",
 }
 TEXT_EXT = {".txt", ".md", ".markdown", ".rst", ".csv", ".tsv", ".log", ".html", ".htm", ".json", ".srt", ".tex"}
-DOC_EXT = {".docx", ".pdf", ".xlsx", ".xlsm", ".epub", ".zip"}
+DOC_EXT = {".docx", ".pdf", ".xlsx", ".xlsm", ".epub", ".zip", ".akb"}
 SUPPORTED = CODE_EXT | TEXT_EXT | DOC_EXT
 SKIP_DIRS = {".git", "node_modules", "__pycache__", ".gradle", "build", "dist", ".idea", ".vscode", "venv", ".venv",
              "env", "bin", "obj", ".dart_tool", "Pods", "vendor", "site-packages", ".next", "target"}
@@ -396,6 +396,12 @@ class KB:
     def _ingest(self, key, name, data, ext, path, mtime, size, grp, progress=None):
         """Nạp nội dung 1 file (data = bytes)."""
         low = name.lower()
+        if ext == ".akb":   # kho làm sẵn (xuất từ PC khác / kho GitHub build sẵn)
+            n = self.import_kb(data, progress, commit=False)
+            self._drop_key(key)
+            self.db.execute("INSERT INTO sources(key,name,kind,path,mtime,size,added,grp,n) VALUES(?,?,?,?,?,?,?,?,0)",
+                            (key, name + " (kho)", "zip", path, mtime, size, time.time(), ""))
+            return n, []
         if ext == ".zip":
             return self._ingest_zip(key, name, data, path, mtime, size, grp, progress)
         if ext == ".json":
@@ -816,9 +822,12 @@ class KB:
             json.dump(obj, f, ensure_ascii=False)
         return len(ch)
 
-    def import_kb(self, in_path, progress=None):
-        with gzip.open(in_path, "rt", encoding="utf-8") as f:
-            obj = json.load(f)
+    def import_kb(self, in_path, progress=None, commit=True):
+        if isinstance(in_path, (bytes, bytearray)):
+            obj = json.loads(gzip.decompress(in_path).decode("utf-8"))
+        else:
+            with gzip.open(in_path, "rt", encoding="utf-8") as f:
+                obj = json.load(f)
         if obj.get("app") != "AILocal":
             raise ValueError("Không phải file kho của AI Local")
         n = 0
@@ -841,7 +850,8 @@ class KB:
                 self.db.execute("INSERT OR REPLACE INTO convs(source_id,uuid,name,created,n_msgs,first_q,body,summary) "
                                 "VALUES(?,?,?,?,?,?,?,?)", (any_sid, c["uuid"], c["name"], c["created"], c["n"],
                                                             c["q"], c["body"], c.get("summary") or ""))
-            self.db.commit()
+            if commit:
+                self.db.commit()
         return n
 
     def close(self):

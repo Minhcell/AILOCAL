@@ -32,7 +32,7 @@ android {
 
     androidResources {
         // Không nén model AI và file WebAssembly trong APK (nạp nhanh hơn)
-        noCompress 'gguf', 'wasm'
+        noCompress 'gguf', 'wasm', 'akb'
     }
 
     compileOptions {

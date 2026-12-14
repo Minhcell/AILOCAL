@@ -1201,7 +1201,7 @@ class MainWindow(QMainWindow):
 
     def add_files(self):
         fs, _ = QFileDialog.getOpenFileNames(self, "Chọn file để nạp vào kho", "",
-                                             "Tài liệu & code (*.docx *.pdf *.txt *.md *.xlsx *.epub *.html *.htm *.csv "
+                                             "Tài liệu & code (*.akb *.docx *.pdf *.txt *.md *.xlsx *.epub *.html *.htm *.csv "
                                              "*.json *.zip *.py *.js *.java *.kt *.cs *.cpp *.c *.h *.php *.sql *.go);;Tất cả (*.*)")
         if fs:
             self.ingest(fs)

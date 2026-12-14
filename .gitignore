@@ -10,3 +10,4 @@ android/.gradle/
 android/app/build/
 android/app/src/main/assets/www/vendor/
 android/app/src/main/assets/www/model/
+android/app/src/main/assets/www/kho/
