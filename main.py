@@ -1748,6 +1748,7 @@ class MainWindow(QMainWindow):
 
 def main():
     app = QApplication(sys.argv)
+    import minhcell_unlock; minhcell_unlock.require("AILocal")  # khóa mã kích hoạt
     app.setApplicationName(APP_NAME)
     w = MainWindow()
     w.resize(1280, 800)
