@@ -260,6 +260,11 @@ jobs:
           cp kho/Kho_kien_thuc_GitHub.akb $K/kho_san.akb
           echo "{\"ver\":\"$TAG\",\"size\":$(stat -c%s $K/kho_san.akb)}" > $K/info.json
           cat $K/info.json
+      - name: Chèn khóa kích hoạt
+        env:
+          PUB: ${{ secrets.UNLOCK_PUBKEY }}
+          PUB_DEFAULT: ""
+        run: bash "$GITHUB_WORKSPACE/tools/unlock/inject.sh"
       - name: Build APK Lite
         working-directory: android
         run: |
@@ -283,6 +288,11 @@ jobs:
           [ "$OK" = 1 ] || { echo "Khong tai duoc model 1.5B"; exit 1; }
           echo "{\"file\":\"$FILE_15B\",\"name\":\"$FILE_15B\"}" > $M/model-info.json
           ls -la $M
+      - name: Chèn khóa kích hoạt
+        env:
+          PUB: ${{ secrets.UNLOCK_PUBKEY }}
+          PUB_DEFAULT: ""
+        run: bash "$GITHUB_WORKSPACE/tools/unlock/inject.sh"
       - name: Build APK kem AI 1.5B
         working-directory: android
         run: |
